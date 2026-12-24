@@ -82,6 +82,16 @@ dialog{scrollbar-width:none}dialog::-webkit-scrollbar{display:none}html:has(dial
 .hero{min-height:340px}.hero .bg.wide{inset:0;filter:none}
 .hero .bg.wide::after{content:"";position:absolute;inset:0;background:linear-gradient(#0002,#241e45 96%)}
 .hero>div:last-child{text-shadow:0 2px 10px #000}
+.revs{display:grid;gap:28px;grid-template-columns:1fr;max-width:780px;margin:auto}
+.rev{display:block;padding:0;overflow:hidden;background:var(--card);border-radius:18px;box-shadow:0 18px 40px #0007}
+.rev .top{display:flex;gap:16px;align-items:flex-end;min-height:190px;padding:18px 22px;background-size:cover;background-position:center 30%;position:relative}
+.rev .top::before{content:"";position:absolute;inset:0;background:linear-gradient(#17132e22,var(--card))}
+.rev .top>*{position:relative}.rev .top .f{width:76px;flex:none}.rev .top .po{font-size:.7rem;padding:6px}.rev .top .f .s{display:none}
+.rev h3{font-size:1.6rem;text-shadow:0 2px 12px #000}.rev h3 small{font-weight:400;font-size:1rem;color:var(--dim)}
+.rev .top .s{font-size:1.25rem;text-shadow:0 2px 8px #000}
+.rev .bd{padding:6px 22px 22px}.rev .when{color:var(--c);font-size:.85rem;margin-bottom:10px}
+.rev .txt{border:0;padding:0;font-size:1.04rem;line-height:1.75;color:#ddd8ee}
+.rev .bd button{margin-top:14px;background:none;color:var(--y);border-color:var(--y);border-radius:99px}
 </style></head><body>
 <div id="banner"></div><main>
 <header><div id="av"></div><div><h1 id="name"></h1><p id="sub"></p></div></header>
@@ -129,7 +139,9 @@ const card=f=>`<button class="f" data-k="${esc(key(f))}" title="${esc(f.Name)}" 
 const grid=(a,c='')=>a.length?`<div class="grid ${c}">${a.map(card).join('')}</div>`:'<p>Nic tu jeszcze nie ma.</p>';
 const date=x=>x['Watched Date']||x.Date;
 const latest=a=>[...a].sort((x,y)=>date(y).localeCompare(date(x)));
-const review=r=>{const t=txt(r.Review);return `<article class="rev">${card(r)}<div><h3>${esc(r.Name)}</h3><p>${esc(r.Year)}</p><p class="s">${stars(+r.Rating)}</p><p>${esc(date(r))}${r.Rewatch?', rewatch':''}</p></div><p class="txt${t.length>320?' cut':''}">${t}</p>${t.length>320?'<button data-more>Czytaj całość</button>':''}</article>`};
+const review=r=>{const t=txt(r.Review),k=key(r),bg=IMG['bd:'+k]||IMG[k],long=t.length>320;
+ return `<article class="rev"><div class="top" style="${bg?`background-image:url('${bg}')`:`background-color:hsl(${hue(k)} 45% 30%)`}">${card(r)}<div><h3>${esc(r.Name)} <small>${esc(r.Year)}</small></h3><p class="s">${stars(+r.Rating)}</p></div></div>
+ <div class="bd"><p class="when">Obejrzane ${new Date(date(r)).toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})}${r.Rewatch?', ponownie':''}</p><p class="txt${long?' cut':''}">${t}</p>${long?'<button data-more>Czytaj całość</button>':''}</div></article>`};
 const favs=()=>{if(E.fav)return E.fav.map(k=>D.watched.find(f=>key(f)===k)).filter(Boolean);const u=(D.profile[0]?.['Favorite Films']||'').split(',').map(s=>s.trim());const a=[...D.watched,...D.ratings];return u.map(x=>a.find(f=>f['Letterboxd URI']===x)).filter(Boolean)};
 
 function picked(){
