@@ -1,0 +1,26 @@
+name: Synchronizacja Letterboxd
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 sync.py
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+      - name: Zapisz i przebuduj stronę
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet data.json && exit 0
+          git config user.name "kino-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Synchronizacja z Letterboxd"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
