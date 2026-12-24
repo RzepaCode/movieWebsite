@@ -54,6 +54,26 @@ h2{border-left:5px solid var(--r);padding-left:12px}
 .bars button:hover i,.bars [aria-pressed=true] i{background:var(--y)}
 dialog label,dialog input[type=text],dialog input[type=password]{display:block;width:100%;margin-top:10px}
 dialog label.btn{display:inline-block;width:auto}
+dialog{margin:auto;position:fixed;inset:0;width:min(760px,94vw);padding:0;border:1px solid #ffffff2e;box-shadow:0 30px 80px #000c;overscroll-behavior:contain}
+dialog>form{padding:24px}dialog::backdrop{background:#0a0818cc;backdrop-filter:blur(6px)}
+dialog>form.x{position:sticky;top:0;height:0;padding:0;z-index:3;text-align:right}
+.x button{margin:12px;border-radius:50%;width:40px;height:40px;padding:0;background:#000a}
+.hero{position:relative;overflow:hidden;padding:28px;display:grid;grid-template-columns:180px 1fr;gap:24px;align-items:end}
+.hero .bg{position:absolute;inset:-30px;background:center/cover;filter:blur(30px) brightness(.4)}
+.hero>:not(.bg){position:relative}.hero h2{margin:0 0 8px;border:0;padding:0;font-size:2rem;line-height:1.1}
+.hero .s{font-size:1.4rem}.body{padding:8px 28px 28px}
+.body article{background:#0003;border-radius:10px;padding:16px;margin-top:14px}
+@media(max-width:560px){.hero{grid-template-columns:110px 1fr;padding:18px;gap:16px}.body{padding:4px 18px 20px}}
+.diary{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:18px 14px}
+.diary h4{line-height:1.2}.diary time{color:var(--c);font-size:.85rem}
+.revs{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));align-items:start}
+.rev{background:linear-gradient(145deg,var(--card),#1d1838);border:1px solid #ffffff1f;border-radius:14px;padding:18px;display:grid;grid-template-columns:96px 1fr;gap:16px}
+.rev h3{font-size:1.35rem;line-height:1.15}.rev .txt{grid-column:1/-1;border-left:3px solid var(--y);padding-left:14px;color:var(--ink)}
+.rev .txt.cut{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.rev>button{grid-column:1/-1;justify-self:start}
+.favs{perspective:900px}.favs .po{transition:transform .15s ease-out;will-change:transform}
+.favs .f:hover .po{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.05)}
+.favs .f .po{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
 </style></head><body>
 <div id="banner"></div><main>
 <header><div id="av"></div><div><h1 id="name"></h1><p id="sub"></p></div></header>
@@ -69,7 +89,7 @@ dialog label.btn{display:inline-block;width:auto}
 <dialog id="dlg"></dialog>
 <script>
 const $=id=>document.getElementById(id);
-let E={},token='',repo='',dirty=false,sel=null;
+let E={},token='',repo='',dirty=false,sel=null,W={q:'',dec:'',sort:'new'};
 let D,IMG={},tab='Profil',q='',sort='new';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const txt=s=>esc(new DOMParser().parseFromString(String(s||'').replace(/<br\s*\/?>|<\/p>/gi,'\n'),'text/html').body.textContent);
@@ -101,13 +121,16 @@ const card=f=>`<button class="f" data-k="${esc(key(f))}" title="${esc(f.Name)}" 
 const grid=(a,c='')=>a.length?`<div class="grid ${c}">${a.map(card).join('')}</div>`:'<p>Nic tu jeszcze nie ma.</p>';
 const date=x=>x['Watched Date']||x.Date;
 const latest=a=>[...a].sort((x,y)=>date(y).localeCompare(date(x)));
-const review=r=>`<div class="row">${card(r)}<div><h3>${esc(r.Name)} (${esc(r.Year)})</h3><p class="s">${stars(+r.Rating)} ${esc(date(r))}${r.Rewatch?' · rewatch':''}</p><p class="txt">${txt(r.Review)}</p></div></div>`;
+const review=r=>{const t=txt(r.Review);return `<article class="rev">${card(r)}<div><h3>${esc(r.Name)}</h3><p>${esc(r.Year)}</p><p class="s">${stars(+r.Rating)}</p><p>${esc(date(r))}${r.Rewatch?', rewatch':''}</p></div><p class="txt${t.length>320?' cut':''}">${t}</p>${t.length>320?'<button data-more>Czytaj całość</button>':''}</article>`};
 const favs=()=>{if(E.fav)return E.fav.map(k=>D.watched.find(f=>key(f)===k)).filter(Boolean);const u=(D.profile[0]?.['Favorite Films']||'').split(',').map(s=>s.trim());const a=[...D.watched,...D.ratings];return u.map(x=>a.find(f=>f['Letterboxd URI']===x)).filter(Boolean)};
 
 function picked(){
  const [t,v]=sel.split(':'),a=t==='r'?D.ratings.filter(f=>+f.Rating===+v):D.watched.filter(f=>Math.floor(f.Year/10)*10===+v);
  return `<h3 style="margin:18px 0 10px">${t==='r'?'Ocena '+stars(+v):'Lata '+v+'–'+(+v+9)}: ${a.length}</h3>${grid(a)}`;
 }
+const wpick=()=>{const s={new:(x,y)=>y.Date.localeCompare(x.Date),old:(x,y)=>x.Date.localeCompare(y.Date),yd:(x,y)=>y.Year-x.Year,ya:(x,y)=>x.Year-y.Year,az:(x,y)=>x.Name.localeCompare(y.Name)};
+ return D.watchlist.filter(f=>f.Name.toLowerCase().includes(W.q.toLowerCase())&&(!W.dec||Math.floor(f.Year/10)*10===+W.dec)).sort(s[W.sort])};
+const wlist=()=>`<p style="margin-bottom:12px">Filmów: ${wpick().length}</p>${grid(wpick())}`;
 function films(){
  let a=D.watched.filter(f=>f.Name.toLowerCase().includes(q.toLowerCase()));
  const s={new:(x,y)=>y.Date.localeCompare(x.Date),rate:(x,y)=>rating(y)-rating(x),year:(x,y)=>y.Year-x.Year,az:(x,y)=>x.Name.localeCompare(y.Name)};
@@ -120,13 +143,16 @@ const views={
   const dec={};D.watched.forEach(f=>{const k=Math.floor(f.Year/10)*10;dec[k]=(dec[k]||0)+1});const dm=Math.max(...Object.values(dec));
   const bars=(t,e,m)=>`<div class="bars">${e.map(([l,v])=>`<button data-bar="${t}:${l}" aria-pressed="${sel===t+':'+l}" aria-label="${l}: ${v} filmów">${v}<i style="height:${v/m*75}%"></i>${l}</button>`).join('')}</div>${sel?.startsWith(t+':')?picked():''}`;
   const st=[['filmy',D.watched.length],['wpisy w dzienniku',D.diary.length],['recenzje',D.reviews.length],['watchlista',D.watchlist.length],['listy',D.lists.length],['średnia ocena',avg.toFixed(2)]];
-  return `<h2>Ulubione filmy</h2>${grid(favs(),'big')}<h2>Liczby</h2><div class="stats">${st.map(([l,v])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>
+  return `<h2>Ulubione filmy</h2><div class="favs">${grid(favs(),'big')}</div><h2>Liczby</h2><div class="stats">${st.map(([l,v])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>
   <h2>Ostatnio oglądane</h2>${grid(latest(D.diary).slice(0,6))}<h2>Rozkład ocen</h2>${bars('r',n.map((v,i)=>[(i+1)/2,v]),max)}
-  <h2>Filmy według dekad</h2>${bars('d',Object.entries(dec).sort((a,b)=>a[0]-b[0]),dm)}<h2>Ostatnie recenzje</h2>${latest(D.reviews).slice(0,3).map(review).join('')}`},
+  <h2>Filmy według dekad</h2>${bars('d',Object.entries(dec).sort((a,b)=>a[0]-b[0]),dm)}<h2>Ostatnie recenzje</h2><div class="revs">${latest(D.reviews).slice(0,4).map(review).join('')}</div>`},
  Filmy:()=>`<div class="bar"><input id="q" type="search" placeholder="Szukaj filmu" value="${esc(q)}"><select id="sort" aria-label="Sortowanie">${[['new','Ostatnio dodane'],['rate','Ocena'],['year','Rok'],['az','A–Z']].map(([v,l])=>`<option value="${v}" ${v===sort?'selected':''}>${l}</option>`).join('')}</select></div><div id="res">${films()}</div>`,
- Dziennik:()=>latest(D.diary).map(x=>`<div class="row">${card(x)}<div><h3>${esc(x.Name)}</h3><p>${esc(date(x))} <span class="s">${stars(+x.Rating)}${x.Rewatch?' rewatch':''}</span></p></div></div>`).join(''),
- Recenzje:()=>latest(D.reviews).map(review).join(''),
- Watchlista:()=>grid(D.watchlist),
+ Dziennik:()=>{const m={};latest(D.diary).forEach(x=>(m[date(x).slice(0,7)]??=[]).push(x));
+  return Object.entries(m).map(([k,a])=>`<h2>${new Date(k+'-15').toLocaleDateString('pl-PL',{month:'long',year:'numeric'})} (${a.length})</h2><div class="diary">${a.map(x=>`<div>${card({...x})}<h4>${esc(x.Name)}</h4><time>${esc(date(x))}${x.Rewatch?', rewatch':''}</time></div>`).join('')}</div>`).join('')},
+ Recenzje:()=>`<div class="revs">${latest(D.reviews).map(review).join('')}</div>`,
+ Watchlista(){const decs=[...new Set(D.watchlist.map(f=>Math.floor(f.Year/10)*10))].filter(Boolean).sort();
+  const opt=(a,v)=>a.map(([x,l])=>`<option value="${x}" ${String(x)===v?'selected':''}>${l}</option>`).join('');
+  return `<div class="bar"><input id="wq" type="search" placeholder="Szukaj na watchliście" value="${esc(W.q)}"><select id="wdec" aria-label="Dekada">${opt([['','Wszystkie dekady'],...decs.map(d=>[d,'Lata '+d+'–'+(d+9)])],W.dec)}</select><select id="wsort" aria-label="Sortowanie">${opt([['new','Ostatnio dodane'],['old','Najdawniej dodane'],['yd','Od najnowszych filmów'],['ya','Od najstarszych filmów'],['az','A–Z']],W.sort)}</select><button id="rand">Wylosuj film</button></div><div id="wres">${wlist()}</div>`},
  Listy:()=>D.lists.map(l=>`<h2>${esc(l.name)}</h2><p class="txt">${txt(l.desc)}</p><br>${grid(l.films)}`).join(''),
  Polubione:()=>grid(D.liked)
 };
@@ -142,12 +168,23 @@ function render(){
 function detail(k){
  const f=[...D.watched,...D.watchlist,...D.diary,...D.lists.flatMap(l=>l.films)].find(x=>key(x)===k);if(!f)return;
  const rv=D.reviews.filter(r=>key(r)===k),u=(D.watched.concat(D.watchlist).find(x=>key(x)===k)||{})['Letterboxd URI'];
- $('dlg').innerHTML=`<form method="dialog"><button>Zamknij</button></form><div class="row" style="grid-template-columns:130px 1fr">${poster(f)}<div><h2 style="margin:0">${esc(f.Name)}</h2><p>${esc(f.Year)}</p><p class="s">${stars(rating(f))}</p>${token?`<label class="btn">Wgraj okładkę<input type="file" accept="image/*" data-cover="${esc(k)}"></label> <button data-fav="${esc(k)}">${favs().some(x=>key(x)===k)?'Usuń z ulubionych':'Dodaj do ulubionych'}</button>`:''}${/^https:/.test(u)?`<p><a style="color:var(--c)" href="${esc(u)}" target="_blank" rel="noopener">Otwórz na Letterboxd</a></p>`:''}</div></div>${rv.map(r=>`<p class="s">${stars(+r.Rating)} ${esc(date(r))}</p><p class="txt">${txt(r.Review)}</p><br>`).join('')}`;
+ const d=D.diary.filter(x=>key(x)===k),w=D.watchlist.find(x=>key(x)===k);
+ $('dlg').innerHTML=`<form method="dialog" class="x"><button aria-label="Zamknij">✕</button></form><div class="hero"><div class="bg" style="${IMG[k]?`background-image:url('${IMG[k]}')`:`background-color:hsl(${hue(k)} 55% 34%)`}"></div>${poster(f)}<div><h2>${esc(f.Name)}</h2><p>${esc(f.Year)}</p><p class="s">${stars(rating(f))}</p>${d.length?`<p>Oglądany: ${d.map(x=>esc(date(x))).join(', ')}</p>`:''}${w?`<p>Na watchliście od ${esc(w.Date)}</p>`:''}</div></div>
+ <div class="body">${rv.map(r=>`<article><p class="s">${stars(+r.Rating)} ${esc(date(r))}</p><p class="txt">${txt(r.Review)}</p></article>`).join('')||'<p style="margin-top:14px">Brak recenzji.</p>'}<p style="margin-top:18px">${/^https:/.test(u)?`<a class="btn" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">Otwórz na Letterboxd</a> `:''}${token?`<label class="btn">Wgraj okładkę<input type="file" accept="image/*" data-cover="${esc(k)}"></label> <button data-fav="${esc(k)}">${favs().some(x=>key(x)===k)?'Usuń z ulubionych':'Dodaj do ulubionych'}</button>`:''}</p></div>`;
  if(!$('dlg').open)$('dlg').showModal();
 }
 const shrink=async(file,w)=>{const b=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,w/b.width);c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)};
 async function save(k,file,w){try{IMG[k]=await shrink(file,w);put();return 1}catch{say('Nie udało się odczytać obrazka.');return 0}}
 const norm=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('pointermove',e=>{if(calm||e.pointerType!=='mouse')return;
+ document.querySelectorAll('.favs .po').forEach(p=>{const r=p.parentElement.getBoundingClientRect(),c=v=>Math.max(-14,Math.min(14,v));
+  p.style.setProperty('--ry',c((e.clientX-r.left-r.width/2)/25)+'deg');p.style.setProperty('--rx',c(-(e.clientY-r.top-r.height/2)/30)+'deg')})});
+const wset=e=>{const k={wq:'q',wdec:'dec',wsort:'sort'}[e.target.id];if(k){W[k]=e.target.value;$('wres').innerHTML=wlist()}};
+document.addEventListener('input',wset);
+document.addEventListener('click',e=>{if(e.target.id==='rand'){const a=wpick();if(a.length)detail(key(a[Math.random()*a.length|0]))}
+ if('more' in e.target.dataset){const c=e.target.previousElementSibling.classList.toggle('cut');e.target.textContent=c?'Czytaj całość':'Zwiń'}
+ if(e.target===$('dlg'))$('dlg').close()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bar]');if(b){sel=sel===b.dataset.bar?null:b.dataset.bar;render()}
 const v=e.target.dataset.fav;if(v){const a=favs().map(key);E.fav=a.includes(v)?a.filter(x=>x!==v):[...a,v];put();render();detail(v)}const f=e.target.closest('.f');if(f)detail(f.dataset.k);if(e.target.closest('nav button')){sel=null;tab=e.target.textContent;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('label.btn'))e.target.querySelector('input').click()});
