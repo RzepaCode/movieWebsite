@@ -1,0 +1,211 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kino Piotra Rzepy</title>
+<meta name="claude:search" content="Filmowy profil w stylu Letterboxd z importem eksportu ZIP. Można dodać banner, zdjęcie i okładki, przeglądać filmy, dziennik, recenzje, watchlistę i listy.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{--bg:#17132e;--card:#241e45;--ink:#f4efe4;--dim:#aaa3c8;--y:#ffc93c;--r:#ff5a47;--c:#53d8c9;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage Grotesque',system-ui,sans-serif}
+button,input,select,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid #ffffff26;border-radius:6px;padding:7px 14px;cursor:pointer}
+input[type=file]{display:none}
+:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+#banner{height:clamp(180px,34vw,380px);background:linear-gradient(120deg,#ff5a47,#6b3fa0 50%,#1d6f86) center/cover;position:relative}
+#banner::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,var(--bg))}
+main{max-width:1080px;margin:auto;padding:0 18px 70px}
+header{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;margin-top:-80px;position:relative}
+#av{width:150px;height:150px;border-radius:50%;border:5px solid var(--bg);background:var(--y) center/cover;color:var(--bg);display:grid;place-items:center;font-size:3rem;font-weight:800}
+h1{font-size:clamp(2.2rem,7vw,4.5rem);line-height:1;letter-spacing:-.03em}
+h2{font-size:1.6rem;margin:40px 0 14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.btn.main{background:var(--y);color:var(--bg);font-weight:800}
+nav{display:flex;gap:4px;overflow-x:auto;margin:28px 0;border-bottom:1px solid #ffffff26}
+nav button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;white-space:nowrap}
+nav [aria-current=true]{border-color:var(--y);color:var(--y)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:12px}
+.grid.big{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.f{padding:0;border:0;background:none;text-align:left;display:block;width:100%}
+.po{aspect-ratio:2/3;border-radius:8px;background:center/cover;display:flex;align-items:flex-end;padding:10px;font-weight:800;line-height:1.1;overflow:hidden;box-shadow:inset 0 0 0 1px #fff3;transition:transform .2s}
+.f:hover .po{transform:translateY(-4px)}
+.s{color:var(--y);display:block;min-height:1.5em;font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stats div{background:var(--card);border-radius:8px;padding:14px;color:var(--dim)}
+.stats b{display:block;font-size:2rem;color:var(--ink)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:150px}
+.bars div{flex:1;text-align:center;font-size:.75rem;color:var(--dim);height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.bars i{background:var(--c);display:block;border-radius:3px 3px 0 0}
+.row{display:grid;grid-template-columns:90px 1fr;gap:18px;padding:18px 0;border-bottom:1px solid #ffffff1f}
+.txt{white-space:pre-line;color:var(--dim);max-width:68ch;overflow-wrap:anywhere}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:12px;width:min(640px,94vw);max-height:88vh;padding:22px}
+dialog::backdrop{background:#000b}
+#msg{color:var(--c);margin-top:8px;min-height:1.5em}
+.admin{display:none}.on .admin{display:flex}.on label.admin,.on button.admin{display:inline-block}
+header h1{background:linear-gradient(90deg,var(--ink),var(--y));-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:6px}
+#av{box-shadow:0 0 0 3px var(--y),0 12px 40px #000a}
+nav{position:sticky;top:env(safe-area-inset-top,0);z-index:2;background:#17132eee;backdrop-filter:blur(8px)}
+h2{border-left:5px solid var(--r);padding-left:12px}
+.po{box-shadow:0 8px 20px #0006,inset 0 0 0 1px #fff3}
+.f:hover .po{transform:translateY(-6px) scale(1.03);box-shadow:0 14px 30px #000a,0 0 0 2px var(--y)}
+.stats div{border-top:3px solid var(--c)}
+.bars button{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:0;border:0;background:none;font-size:.75rem;color:var(--dim)}
+.bars button:hover i,.bars [aria-pressed=true] i{background:var(--y)}
+dialog label,dialog input[type=text],dialog input[type=password]{display:block;width:100%;margin-top:10px}
+dialog label.btn{display:inline-block;width:auto}
+</style></head><body>
+<div id="banner"></div><main>
+<header><div id="av"></div><div><h1 id="name"></h1><p id="sub"></p></div></header>
+<div class="tools admin">
+<label class="btn main" tabindex="0">Załaduj nowy import<input type="file" id="zip" accept=".zip"></label>
+<label class="btn" tabindex="0">Zdjęcie profilowe<input type="file" id="iav" accept="image/*"></label>
+<label class="btn" tabindex="0">Banner<input type="file" id="ibn" accept="image/*"></label>
+<label class="btn" tabindex="0">Dodaj wiele okładek<input type="file" id="many" accept="image/*" multiple></label>
+<button id="tmdb">Pobierz okładki z TMDB</button><button id="edit">Edytuj opis</button>
+<button id="pub" class="btn main">Opublikuj zmiany</button><button id="out">Wyloguj</button>
+</div><p id="msg" aria-live="polite"></p>
+<nav id="nav"></nav><div id="view"></div><p style="margin-top:60px"><button id="login">Panel admina</button></p></main>
+<dialog id="dlg"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let E={},token='',repo='',dirty=false,sel=null;
+let D,IMG={},tab='Profil',q='',sort='new';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const txt=s=>esc(new DOMParser().parseFromString(String(s||'').replace(/<br\s*\/?>|<\/p>/gi,'\n'),'text/html').body.textContent);
+const key=f=>f.Name+'|'+f.Year;
+const stars=r=>r?'★'.repeat(Math.floor(r))+(r%1?'½':''):'';
+const hue=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
+const say=t=>$('msg').textContent=t;
+const put=()=>{dirty=true;say('Zmiany są na razie tylko u Ciebie. Kliknij „Opublikuj zmiany”.')};
+async function parse(src,opt){
+ const z=await JSZip.loadAsync(src,opt),files=Object.keys(z.files);
+ const read=async n=>{const p=files.find(f=>f===n||(f.endsWith('/'+n)&&!/(deleted|orphaned)\//.test(f)));return p?z.file(p).async('string'):''};
+ const csv=async n=>Papa.parse(await read(n),{header:true,skipEmptyLines:true}).data;
+ const d={};
+ for(const n of ['watched','ratings','diary','reviews','watchlist','profile'])d[n]=await csv(n+'.csv');
+ if(!d.watched.length&&!d.watchlist.length)throw 0;
+ if(d.profile[0])delete d.profile[0]['Email Address'];
+ d.liked=await csv('likes/films.csv');
+ d.lists=[];
+ for(const p of files.filter(f=>/(^|\/)lists\/[^/]+\.csv$/.test(f)&&!/(deleted|orphaned|likes)\//.test(f))){
+  const r=Papa.parse(await z.file(p).async('string'),{skipEmptyLines:true}).data;
+  const i=r.findIndex(x=>x[0]==='Position'),m=r[1]&&r[2]?Object.fromEntries(r[1].map((h,j)=>[h,r[2][j]])):{};
+  if(i>0)d.lists.push({name:m.Name,desc:m.Description,films:r.slice(i+1).map(x=>({Name:x[1],Year:x[2]}))});
+ }
+ return d;
+}
+const rating=f=>+(D.ratings.find(r=>key(r)===key(f))?.Rating||0);
+const poster=f=>{const k=key(f),u=IMG[k];return `<div class="po" style="${u?`background-image:url('${u}')`:`background-color:hsl(${hue(k)} 55% 34%)`}">${u?'':esc(f.Name)+'<br>'+esc(f.Year)}</div>`};
+const card=f=>`<button class="f" data-k="${esc(key(f))}" title="${esc(f.Name)}" aria-label="${esc(f.Name)}">${poster(f)}<span class="s">${stars(rating(f))}</span></button>`;
+const grid=(a,c='')=>a.length?`<div class="grid ${c}">${a.map(card).join('')}</div>`:'<p>Nic tu jeszcze nie ma.</p>';
+const date=x=>x['Watched Date']||x.Date;
+const latest=a=>[...a].sort((x,y)=>date(y).localeCompare(date(x)));
+const review=r=>`<div class="row">${card(r)}<div><h3>${esc(r.Name)} (${esc(r.Year)})</h3><p class="s">${stars(+r.Rating)} ${esc(date(r))}${r.Rewatch?' · rewatch':''}</p><p class="txt">${txt(r.Review)}</p></div></div>`;
+const favs=()=>{if(E.fav)return E.fav.map(k=>D.watched.find(f=>key(f)===k)).filter(Boolean);const u=(D.profile[0]?.['Favorite Films']||'').split(',').map(s=>s.trim());const a=[...D.watched,...D.ratings];return u.map(x=>a.find(f=>f['Letterboxd URI']===x)).filter(Boolean)};
+
+function picked(){
+ const [t,v]=sel.split(':'),a=t==='r'?D.ratings.filter(f=>+f.Rating===+v):D.watched.filter(f=>Math.floor(f.Year/10)*10===+v);
+ return `<h3 style="margin:18px 0 10px">${t==='r'?'Ocena '+stars(+v):'Lata '+v+'–'+(+v+9)}: ${a.length}</h3>${grid(a)}`;
+}
+function films(){
+ let a=D.watched.filter(f=>f.Name.toLowerCase().includes(q.toLowerCase()));
+ const s={new:(x,y)=>y.Date.localeCompare(x.Date),rate:(x,y)=>rating(y)-rating(x),year:(x,y)=>y.Year-x.Year,az:(x,y)=>x.Name.localeCompare(y.Name)};
+ return grid(a.sort(s[sort]));
+}
+const views={
+ Profil(){
+  const n=Array.from({length:10},(_,i)=>D.ratings.filter(r=>+r.Rating===(i+1)/2).length),max=Math.max(1,...n);
+  const avg=D.ratings.reduce((s,r)=>s+ +r.Rating,0)/(D.ratings.length||1);
+  const dec={};D.watched.forEach(f=>{const k=Math.floor(f.Year/10)*10;dec[k]=(dec[k]||0)+1});const dm=Math.max(...Object.values(dec));
+  const bars=(t,e,m)=>`<div class="bars">${e.map(([l,v])=>`<button data-bar="${t}:${l}" aria-pressed="${sel===t+':'+l}" aria-label="${l}: ${v} filmów">${v}<i style="height:${v/m*75}%"></i>${l}</button>`).join('')}</div>${sel?.startsWith(t+':')?picked():''}`;
+  const st=[['filmy',D.watched.length],['wpisy w dzienniku',D.diary.length],['recenzje',D.reviews.length],['watchlista',D.watchlist.length],['listy',D.lists.length],['średnia ocena',avg.toFixed(2)]];
+  return `<h2>Ulubione filmy</h2>${grid(favs(),'big')}<h2>Liczby</h2><div class="stats">${st.map(([l,v])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>
+  <h2>Ostatnio oglądane</h2>${grid(latest(D.diary).slice(0,6))}<h2>Rozkład ocen</h2>${bars('r',n.map((v,i)=>[(i+1)/2,v]),max)}
+  <h2>Filmy według dekad</h2>${bars('d',Object.entries(dec).sort((a,b)=>a[0]-b[0]),dm)}<h2>Ostatnie recenzje</h2>${latest(D.reviews).slice(0,3).map(review).join('')}`},
+ Filmy:()=>`<div class="bar"><input id="q" type="search" placeholder="Szukaj filmu" value="${esc(q)}"><select id="sort" aria-label="Sortowanie">${[['new','Ostatnio dodane'],['rate','Ocena'],['year','Rok'],['az','A–Z']].map(([v,l])=>`<option value="${v}" ${v===sort?'selected':''}>${l}</option>`).join('')}</select></div><div id="res">${films()}</div>`,
+ Dziennik:()=>latest(D.diary).map(x=>`<div class="row">${card(x)}<div><h3>${esc(x.Name)}</h3><p>${esc(date(x))} <span class="s">${stars(+x.Rating)}${x.Rewatch?' rewatch':''}</span></p></div></div>`).join(''),
+ Recenzje:()=>latest(D.reviews).map(review).join(''),
+ Watchlista:()=>grid(D.watchlist),
+ Listy:()=>D.lists.map(l=>`<h2>${esc(l.name)}</h2><p class="txt">${txt(l.desc)}</p><br>${grid(l.films)}`).join(''),
+ Polubione:()=>grid(D.liked)
+};
+function render(){
+ const p=D.profile[0]||{},name=E.name||[p['Given Name'],p['Family Name']].filter(Boolean).join(' ')||p.Username||'Mój profil';
+ $('name').textContent=name;document.title='Kino: '+name;
+ $('sub').textContent=['@'+(p.Username||''),p['Date Joined']&&'na Letterboxd od '+p['Date Joined'],p.Location,E.bio??p.Bio].filter(Boolean).join(' | ');
+ $('av').style.backgroundImage=IMG._av?`url('${IMG._av}')`:'';$('av').textContent=IMG._av?'':name[0];
+ if(IMG._bn)$('banner').style.backgroundImage=`url('${IMG._bn}')`;
+ $('nav').innerHTML=Object.keys(views).map(t=>`<button aria-current="${t===tab}">${t}</button>`).join('');
+ $('view').innerHTML=views[tab]();
+}
+function detail(k){
+ const f=[...D.watched,...D.watchlist,...D.diary,...D.lists.flatMap(l=>l.films)].find(x=>key(x)===k);if(!f)return;
+ const rv=D.reviews.filter(r=>key(r)===k),u=(D.watched.concat(D.watchlist).find(x=>key(x)===k)||{})['Letterboxd URI'];
+ $('dlg').innerHTML=`<form method="dialog"><button>Zamknij</button></form><div class="row" style="grid-template-columns:130px 1fr">${poster(f)}<div><h2 style="margin:0">${esc(f.Name)}</h2><p>${esc(f.Year)}</p><p class="s">${stars(rating(f))}</p>${token?`<label class="btn">Wgraj okładkę<input type="file" accept="image/*" data-cover="${esc(k)}"></label> <button data-fav="${esc(k)}">${favs().some(x=>key(x)===k)?'Usuń z ulubionych':'Dodaj do ulubionych'}</button>`:''}${/^https:/.test(u)?`<p><a style="color:var(--c)" href="${esc(u)}" target="_blank" rel="noopener">Otwórz na Letterboxd</a></p>`:''}</div></div>${rv.map(r=>`<p class="s">${stars(+r.Rating)} ${esc(date(r))}</p><p class="txt">${txt(r.Review)}</p><br>`).join('')}`;
+ if(!$('dlg').open)$('dlg').showModal();
+}
+const shrink=async(file,w)=>{const b=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,w/b.width);c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)};
+async function save(k,file,w){try{IMG[k]=await shrink(file,w);put();return 1}catch{say('Nie udało się odczytać obrazka.');return 0}}
+const norm=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bar]');if(b){sel=sel===b.dataset.bar?null:b.dataset.bar;render()}
+const v=e.target.dataset.fav;if(v){const a=favs().map(key);E.fav=a.includes(v)?a.filter(x=>x!==v):[...a,v];put();render();detail(v)}const f=e.target.closest('.f');if(f)detail(f.dataset.k);if(e.target.closest('nav button')){sel=null;tab=e.target.textContent;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('label.btn'))e.target.querySelector('input').click()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('res').innerHTML=films()}if(e.target.id==='sort'){sort=e.target.value;$('res').innerHTML=films()}});
+document.addEventListener('change',async e=>{
+ const t=e.target,fs=[...(t.files||[])];if(!fs.length)return;
+ if(t.id==='zip'){try{D=await parse(fs[0]);delete E.fav;put()}catch{say('To nie wygląda na eksport Letterboxd. Wybierz oryginalny plik ZIP.')}}
+ else if(t.id==='iav')await save('_av',fs[0],400);
+ else if(t.id==='ibn')await save('_bn',fs[0],1600);
+ else if(t.dataset.cover){if(await save(t.dataset.cover,fs[0],400))detail(t.dataset.cover)}
+ else if(t.id==='many'){
+  const a=[...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)];let n=0;
+  for(const file of fs){const s=norm(file.name.replace(/\.\w+$/,''));const f=a.find(x=>norm(x.Name+x.Year)===s)||a.find(x=>norm(x.Name)===s);if(f)n+=await save(key(f),file,400)}
+  say(`Dopasowano ${n} z ${fs.length} okładek.`)}
+ t.value='';render();
+});
+$('tmdb').onclick=async()=>{
+ const k=prompt('Wklej swój klucz API (v3) z themoviedb.org');if(!k)return;
+ const a=[...new Map([...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)].map(f=>[key(f),f])).values()].filter(f=>!IMG[key(f)]);
+ let n=0,i=0;
+ for(const f of a){say(`Szukam okładek: ${++i}/${a.length}`);
+  try{const r=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(k.trim())}&query=${encodeURIComponent(f.Name)}&year=${f.Year}`);
+   if(r.status===401){say('Klucz API jest nieprawidłowy.');return}
+   const p=(await r.json()).results?.[0]?.poster_path;if(p){const u='https://image.tmdb.org/t/p/w342'+p;IMG[key(f)]=u;put();n++}}catch{}}
+ render();say(`Pobrano ${n} okładek.`);
+};
+const form=(html,ok)=>{const d=$('dlg');d.innerHTML=`<form>${html}<p id="err" role="alert" style="color:var(--r)"></p><button class="btn main">Zapisz</button> <button type="button" onclick="this.closest('dialog').close()">Anuluj</button></form>`;
+ d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await ok(Object.fromEntries(new FormData(e.target)));d.close()}catch(x){$('err').textContent=x.message}};d.showModal()};
+const field=(n,l,v='',t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" required></label>`;
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const derive=async(pass,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:300000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const gh=async(r,t,o={})=>{const x=await fetch(`https://api.github.com/repos/${r}/contents/data.json`,{...o,cache:'no-store',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github.object+json'}});if(!x.ok)throw Error('GitHub odmówił (błąd '+x.status+'). Sprawdź nazwę repozytorium i token.');return x.json()};
+const signed=(t,r)=>{token=t;repo=r;document.body.classList.add('on');say('Zalogowano.')};
+$('login').onclick=()=>{
+ const s=JSON.parse(localStorage.getItem('kino-admin')||'null');
+ if(s){form('<h2>Logowanie</h2>'+field('login','Login')+field('pass','Hasło','','password')+'<p><button type="button" id="reset">Skonfiguruj od nowa</button></p>',async f=>{
+   let t;try{if(f.login!==s.login)throw 0;t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(s.iv)},await derive(f.pass,un(s.salt)),un(s.ct)))}catch{throw Error('Zły login lub hasło.')}
+   signed(t,s.repo)});
+  $('reset').onclick=()=>{localStorage.removeItem('kino-admin');$('dlg').close();$('login').click()};return}
+ const owner=location.hostname.split('.')[0],dir=location.pathname.split('/')[1];
+ const guess=location.hostname.endsWith('github.io')?owner+'/'+(dir&&!dir.includes('.')?dir:location.hostname):'';
+ form('<h2>Pierwsza konfiguracja</h2>'+field('login','Wymyśl login')+field('pass','Wymyśl hasło','','password')+field('repo','Repozytorium (użytkownik/nazwa)',guess)+field('token','Token GitHub','','password'),async f=>{
+  await gh(f.repo,f.token);
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await derive(f.pass,salt),new TextEncoder().encode(f.token));
+  localStorage.setItem('kino-admin',JSON.stringify({login:f.login,repo:f.repo,salt:b64(salt),iv:b64(iv),ct:b64(ct)}));
+  signed(f.token,f.repo)});
+};
+$('edit').onclick=()=>form('<h2>Opis profilu</h2>'+field('name','Nazwa',$('name').textContent)+field('bio','Opis',E.bio||'Moje kino'),f=>{Object.assign(E,f);put();render()});
+$('out').onclick=()=>{if(!dirty||confirm('Masz nieopublikowane zmiany. Wylogować?')){dirty=false;location.reload()}};
+$('pub').onclick=async()=>{
+ $('pub').disabled=true;say('Publikuję...');
+ try{const {sha}=await gh(repo,token);
+  const content=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(new Blob([JSON.stringify({data:D,img:IMG,edit:E})]))});
+  await gh(repo,token,{method:'PUT',body:JSON.stringify({message:'Aktualizacja profilu',content,sha})});
+  dirty=false;say('Opublikowano. Strona odświeży się dla wszystkich za kilka minut.')}catch(x){say(x.message)}
+ $('pub').disabled=false;
+};
+onbeforeunload=e=>{if(dirty)e.preventDefault()};
+(async()=>{const s=await(await fetch('data.json',{cache:'no-store'})).json();D=s.data;IMG=s.img;E=s.edit;render()})().catch(()=>say('Nie znaleziono data.json. Wrzuć go obok index.html.'));
+</script></body></html>
