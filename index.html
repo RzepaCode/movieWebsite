@@ -74,6 +74,14 @@ dialog>form.x{position:sticky;top:0;height:0;padding:0;z-index:3;text-align:righ
 .favs{perspective:900px}.favs .po{transition:transform .15s ease-out;will-change:transform}
 .favs .f:hover .po{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.05)}
 .favs .f .po{transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+dialog{scrollbar-width:none}dialog::-webkit-scrollbar{display:none}html:has(dialog[open]){overflow:hidden}
+.favs .po{position:relative}.favs .f:hover .po{transition:transform .08s linear;box-shadow:0 22px 40px #000b}
+.favs .po::after{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),#fff5,transparent 60%)}
+.favs .f:hover .po::after{opacity:1}
+.rev{grid-template-columns:150px 1fr}@media(max-width:560px){.rev{grid-template-columns:110px 1fr}}
+.hero{min-height:340px}.hero .bg.wide{inset:0;filter:none}
+.hero .bg.wide::after{content:"";position:absolute;inset:0;background:linear-gradient(#0002,#241e45 96%)}
+.hero>div:last-child{text-shadow:0 2px 10px #000}
 </style></head><body>
 <div id="banner"></div><main>
 <header><div id="av"></div><div><h1 id="name"></h1><p id="sub"></p></div></header>
@@ -82,7 +90,7 @@ dialog>form.x{position:sticky;top:0;height:0;padding:0;z-index:3;text-align:righ
 <label class="btn" tabindex="0">Zdjęcie profilowe<input type="file" id="iav" accept="image/*"></label>
 <label class="btn" tabindex="0">Banner<input type="file" id="ibn" accept="image/*"></label>
 <label class="btn" tabindex="0">Dodaj wiele okładek<input type="file" id="many" accept="image/*" multiple></label>
-<button id="tmdb">Pobierz okładki z TMDB</button><button id="edit">Edytuj opis</button>
+<button id="tmdb">Pobierz okładki i tła z TMDB</button><button id="edit">Edytuj opis</button>
 <button id="pub" class="btn main">Opublikuj zmiany</button><button id="out">Wyloguj</button>
 </div><p id="msg" aria-live="polite"></p>
 <nav id="nav"></nav><div id="view"></div><p style="margin-top:60px"><button id="login">Panel admina</button></p></main>
@@ -169,8 +177,8 @@ function detail(k){
  const f=[...D.watched,...D.watchlist,...D.diary,...D.lists.flatMap(l=>l.films)].find(x=>key(x)===k);if(!f)return;
  const rv=D.reviews.filter(r=>key(r)===k),u=(D.watched.concat(D.watchlist).find(x=>key(x)===k)||{})['Letterboxd URI'];
  const d=D.diary.filter(x=>key(x)===k),w=D.watchlist.find(x=>key(x)===k);
- $('dlg').innerHTML=`<form method="dialog" class="x"><button aria-label="Zamknij">✕</button></form><div class="hero"><div class="bg" style="${IMG[k]?`background-image:url('${IMG[k]}')`:`background-color:hsl(${hue(k)} 55% 34%)`}"></div>${poster(f)}<div><h2>${esc(f.Name)}</h2><p>${esc(f.Year)}</p><p class="s">${stars(rating(f))}</p>${d.length?`<p>Oglądany: ${d.map(x=>esc(date(x))).join(', ')}</p>`:''}${w?`<p>Na watchliście od ${esc(w.Date)}</p>`:''}</div></div>
- <div class="body">${rv.map(r=>`<article><p class="s">${stars(+r.Rating)} ${esc(date(r))}</p><p class="txt">${txt(r.Review)}</p></article>`).join('')||'<p style="margin-top:14px">Brak recenzji.</p>'}<p style="margin-top:18px">${/^https:/.test(u)?`<a class="btn" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">Otwórz na Letterboxd</a> `:''}${token?`<label class="btn">Wgraj okładkę<input type="file" accept="image/*" data-cover="${esc(k)}"></label> <button data-fav="${esc(k)}">${favs().some(x=>key(x)===k)?'Usuń z ulubionych':'Dodaj do ulubionych'}</button>`:''}</p></div>`;
+ $('dlg').innerHTML=`<form method="dialog" class="x"><button aria-label="Zamknij">✕</button></form><div class="hero"><div class="bg${IMG['bd:'+k]?' wide':''}" style="${IMG['bd:'+k]?`background-image:url('${IMG['bd:'+k]}')`:IMG[k]?`background-image:url('${IMG[k]}')`:`background-color:hsl(${hue(k)} 55% 34%)`}"></div>${poster(f)}<div><h2>${esc(f.Name)}</h2><p>${esc(f.Year)}</p><p class="s">${stars(rating(f))}</p>${d.length?`<p>Oglądany: ${d.map(x=>esc(date(x))).join(', ')}</p>`:''}${w?`<p>Na watchliście od ${esc(w.Date)}</p>`:''}</div></div>
+ <div class="body">${rv.map(r=>`<article><p class="s">${stars(+r.Rating)} ${esc(date(r))}</p><p class="txt">${txt(r.Review)}</p></article>`).join('')||'<p style="margin-top:14px">Brak recenzji.</p>'}<p style="margin-top:18px">${/^https:/.test(u)?`<a class="btn" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">Otwórz na Letterboxd</a> `:''}${token?`<label class="btn">Wgraj okładkę<input type="file" accept="image/*" data-cover="${esc(k)}"></label> <label class="btn">Wgraj tło filmu<input type="file" accept="image/*" data-back="${esc(k)}"></label> <button data-fav="${esc(k)}">${favs().some(x=>key(x)===k)?'Usuń z ulubionych':'Dodaj do ulubionych'}</button>`:''}</p></div>`;
  if(!$('dlg').open)$('dlg').showModal();
 }
 const shrink=async(file,w)=>{const b=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(1,w/b.width);c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)};
@@ -178,8 +186,9 @@ async function save(k,file,w){try{IMG[k]=await shrink(file,w);put();return 1}cat
 const norm=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.addEventListener('pointermove',e=>{if(calm||e.pointerType!=='mouse')return;
- document.querySelectorAll('.favs .po').forEach(p=>{const r=p.parentElement.getBoundingClientRect(),c=v=>Math.max(-14,Math.min(14,v));
-  p.style.setProperty('--ry',c((e.clientX-r.left-r.width/2)/25)+'deg');p.style.setProperty('--rx',c(-(e.clientY-r.top-r.height/2)/30)+'deg')})});
+ const f=e.target.closest('.favs .f');if(!f)return;const p=f.firstElementChild,r=f.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+ for(const [k,v] of [['--ry',(x-.5)*28+'deg'],['--rx',(.5-y)*22+'deg'],['--gx',x*100+'%'],['--gy',y*100+'%']])p.style.setProperty(k,v)});
+document.addEventListener('pointerout',e=>{const f=e.target.closest('.favs .f');if(f&&!f.contains(e.relatedTarget)){f.firstElementChild.style.removeProperty('--rx');f.firstElementChild.style.removeProperty('--ry')}});
 const wset=e=>{const k={wq:'q',wdec:'dec',wsort:'sort'}[e.target.id];if(k){W[k]=e.target.value;$('wres').innerHTML=wlist()}};
 document.addEventListener('input',wset);
 document.addEventListener('click',e=>{if(e.target.id==='rand'){const a=wpick();if(a.length)detail(key(a[Math.random()*a.length|0]))}
@@ -194,6 +203,7 @@ document.addEventListener('change',async e=>{
  if(t.id==='zip'){try{D=await parse(fs[0]);delete E.fav;put()}catch{say('To nie wygląda na eksport Letterboxd. Wybierz oryginalny plik ZIP.')}}
  else if(t.id==='iav')await save('_av',fs[0],400);
  else if(t.id==='ibn')await save('_bn',fs[0],1600);
+ else if(t.dataset.back){if(await save('bd:'+t.dataset.back,fs[0],1280))detail(t.dataset.back)}
  else if(t.dataset.cover){if(await save(t.dataset.cover,fs[0],400))detail(t.dataset.cover)}
  else if(t.id==='many'){
   const a=[...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)];let n=0;
@@ -203,13 +213,15 @@ document.addEventListener('change',async e=>{
 });
 $('tmdb').onclick=async()=>{
  const k=prompt('Wklej swój klucz API (v3) z themoviedb.org');if(!k)return;
- const a=[...new Map([...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)].map(f=>[key(f),f])).values()].filter(f=>!IMG[key(f)]);
+ const a=[...new Map([...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)].map(f=>[key(f),f])).values()].filter(f=>!IMG[key(f)]||IMG['bd:'+key(f)]===undefined);
  let n=0,i=0;
  for(const f of a){say(`Szukam okładek: ${++i}/${a.length}`);
   try{const r=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(k.trim())}&query=${encodeURIComponent(f.Name)}&year=${f.Year}`);
    if(r.status===401){say('Klucz API jest nieprawidłowy.');return}
-   const p=(await r.json()).results?.[0]?.poster_path;if(p){const u='https://image.tmdb.org/t/p/w342'+p;IMG[key(f)]=u;put();n++}}catch{}}
- render();say(`Pobrano ${n} okładek.`);
+   if(!r.ok)continue;const m=(await r.json()).results?.[0],k2=key(f);
+   if(m?.poster_path&&!IMG[k2]){IMG[k2]='https://image.tmdb.org/t/p/w342'+m.poster_path;n++;put()}
+   if(IMG['bd:'+k2]===undefined){IMG['bd:'+k2]=m?.backdrop_path?'https://image.tmdb.org/t/p/w1280'+m.backdrop_path:'';put()}}catch{}}
+ render();say(`Pobrano ${n} nowych okładek oraz tła filmów. Kliknij „Opublikuj zmiany”.`);
 };
 const form=(html,ok)=>{const d=$('dlg');d.innerHTML=`<form>${html}<p id="err" role="alert" style="color:var(--r)"></p><button class="btn main">Zapisz</button> <button type="button" onclick="this.closest('dialog').close()">Anuluj</button></form>`;
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await ok(Object.fromEntries(new FormData(e.target)));d.close()}catch(x){$('err').textContent=x.message}};d.showModal()};
