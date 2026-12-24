@@ -100,7 +100,7 @@ dialog{scrollbar-width:none}dialog::-webkit-scrollbar{display:none}html:has(dial
 <label class="btn" tabindex="0">Zdjęcie profilowe<input type="file" id="iav" accept="image/*"></label>
 <label class="btn" tabindex="0">Banner<input type="file" id="ibn" accept="image/*"></label>
 <label class="btn" tabindex="0">Dodaj wiele okładek<input type="file" id="many" accept="image/*" multiple></label>
-<button id="tmdb">Pobierz okładki i tła z TMDB</button><button id="edit">Edytuj opis</button>
+<button id="tmdb">Pobierz okładki i tła z TMDB</button><button id="key">Klucz TMDB</button><button id="edit">Edytuj opis</button>
 <button id="pub" class="btn main">Opublikuj zmiany</button><button id="out">Wyloguj</button>
 </div><p id="msg" aria-live="polite"></p>
 <nav id="nav"></nav><div id="view"></div><p style="margin-top:60px"><button id="login">Panel admina</button></p></main>
@@ -224,12 +224,12 @@ document.addEventListener('change',async e=>{
  t.value='';render();
 });
 $('tmdb').onclick=async()=>{
- const k=prompt('Wklej swój klucz API (v3) z themoviedb.org');if(!k)return;
+ const k=localStorage.getItem('kino-tmdb')||prompt('Wklej klucz API (v3) z themoviedb.org. Zapamiętam go w tej przeglądarce.');if(!k)return;localStorage.setItem('kino-tmdb',k.trim());
  const a=[...new Map([...D.watched,...D.watchlist,...D.lists.flatMap(l=>l.films)].map(f=>[key(f),f])).values()].filter(f=>!IMG[key(f)]||IMG['bd:'+key(f)]===undefined);
  let n=0,i=0;
  for(const f of a){say(`Szukam okładek: ${++i}/${a.length}`);
   try{const r=await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(k.trim())}&query=${encodeURIComponent(f.Name)}&year=${f.Year}`);
-   if(r.status===401){say('Klucz API jest nieprawidłowy.');return}
+   if(r.status===401){localStorage.removeItem('kino-tmdb');say('Klucz API jest nieprawidłowy. Kliknij jeszcze raz i wklej nowy.');return}
    if(!r.ok)continue;const m=(await r.json()).results?.[0],k2=key(f);
    if(m?.poster_path&&!IMG[k2]){IMG[k2]='https://image.tmdb.org/t/p/w342'+m.poster_path;n++;put()}
    if(IMG['bd:'+k2]===undefined){IMG['bd:'+k2]=m?.backdrop_path?'https://image.tmdb.org/t/p/w1280'+m.backdrop_path:'';put()}}catch{}}
@@ -240,30 +240,37 @@ const form=(html,ok)=>{const d=$('dlg');d.innerHTML=`<form>${html}<p id="err" ro
 const field=(n,l,v='',t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" required></label>`;
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const derive=async(pass,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:300000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-const gh=async(r,t,o={})=>{const x=await fetch(`https://api.github.com/repos/${r}/contents/data.json`,{...o,cache:'no-store',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github.object+json'}});if(!x.ok)throw Error('GitHub odmówił (błąd '+x.status+'). Sprawdź nazwę repozytorium i token.');return x.json()};
-const signed=(t,r)=>{token=t;repo=r;document.body.classList.add('on');say('Zalogowano.')};
+const gh=async(r,t,o={})=>{const x=await fetch(`https://api.github.com/repos/${r}/contents/data.json`,{...o,cache:'no-store',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github.object+json'}});if(x.status===409)throw Error('Dane zmieniły się w międzyczasie (synchronizacja). Odśwież stronę, zaloguj się i powtórz zmiany.');if(!x.ok)throw Error('GitHub odmówił (błąd '+x.status+'). Sprawdź nazwę repozytorium i token.');return x.json()};
+let SHA='';
+const signed=async(t,r)=>{const {sha}=await gh(r,t);
+ const x=await fetch(`https://api.github.com/repos/${r}/contents/data.json`,{cache:'no-store',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github.raw+json'}});if(!x.ok)throw Error('Nie udało się pobrać danych.');
+ const s=await x.json();D=s.data;IMG=s.img;E=s.edit;SHA=sha;token=t;repo=r;document.body.classList.add('on');render();say('Zalogowano.')};
 $('login').onclick=()=>{
  const s=JSON.parse(localStorage.getItem('kino-admin')||'null');
  if(s){form('<h2>Logowanie</h2>'+field('login','Login')+field('pass','Hasło','','password')+'<p><button type="button" id="reset">Skonfiguruj od nowa</button></p>',async f=>{
    let t;try{if(f.login!==s.login)throw 0;t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(s.iv)},await derive(f.pass,un(s.salt)),un(s.ct)))}catch{throw Error('Zły login lub hasło.')}
-   signed(t,s.repo)});
+   await signed(t,s.repo)});
   $('reset').onclick=()=>{localStorage.removeItem('kino-admin');$('dlg').close();$('login').click()};return}
  const owner=location.hostname.split('.')[0],dir=location.pathname.split('/')[1];
  const guess=location.hostname.endsWith('github.io')?owner+'/'+(dir&&!dir.includes('.')?dir:location.hostname):'';
  form('<h2>Pierwsza konfiguracja</h2>'+field('login','Wymyśl login')+field('pass','Wymyśl hasło','','password')+field('repo','Repozytorium (użytkownik/nazwa)',guess)+field('token','Token GitHub','','password'),async f=>{
+  if(guess)f.repo=guess;
+  const me=await fetch('https://api.github.com/repos/'+f.repo,{headers:{Authorization:'Bearer '+f.token}});
+  if(!me.ok||!(await me.json()).permissions?.push)throw Error('Ten token nie należy do właściciela strony.');
   await gh(f.repo,f.token);
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await derive(f.pass,salt),new TextEncoder().encode(f.token));
   localStorage.setItem('kino-admin',JSON.stringify({login:f.login,repo:f.repo,salt:b64(salt),iv:b64(iv),ct:b64(ct)}));
-  signed(f.token,f.repo)});
+  await signed(f.token,f.repo)});
 };
+$('key').onclick=()=>form('<h2>Klucz API TMDB</h2>'+field('k','Klucz (v3)',localStorage.getItem('kino-tmdb')||'','password'),f=>{localStorage.setItem('kino-tmdb',f.k.trim());say('Klucz zapisany w tej przeglądarce.')});
 $('edit').onclick=()=>form('<h2>Opis profilu</h2>'+field('name','Nazwa',$('name').textContent)+field('bio','Opis',E.bio||'Moje kino'),f=>{Object.assign(E,f);put();render()});
 $('out').onclick=()=>{if(!dirty||confirm('Masz nieopublikowane zmiany. Wylogować?')){dirty=false;location.reload()}};
 $('pub').onclick=async()=>{
  $('pub').disabled=true;say('Publikuję...');
- try{const {sha}=await gh(repo,token);
+ try{
   const content=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(new Blob([JSON.stringify({data:D,img:IMG,edit:E})]))});
-  await gh(repo,token,{method:'PUT',body:JSON.stringify({message:'Aktualizacja profilu',content,sha})});
+  SHA=(await gh(repo,token,{method:'PUT',body:JSON.stringify({message:'Aktualizacja profilu',content,sha:SHA})})).content.sha;
   dirty=false;say('Opublikowano. Strona odświeży się dla wszystkich za kilka minut.')}catch(x){say(x.message)}
  $('pub').disabled=false;
 };
